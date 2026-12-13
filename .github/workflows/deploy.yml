@@ -24,7 +24,10 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Must match the npm version that generated package-lock.json
+          # (npm 11 / Node 24). Older npm 10 fails `npm ci` on this lockfile
+          # with "Missing: ... from lock file".
+          node-version: 24
           cache: npm
 
       - name: Install dependencies

@@ -44,6 +44,8 @@ npm run lint     # run oxlint
 
 The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds the app and
 publishes the `dist` folder. The Vite `base` is set to `'./'` so assets resolve under any repo path.
+The workflow pins **Node 24 (npm 11)** so CI matches the npm version that generated `package-lock.json`
+(newer npm lockfiles cause `npm ci` to fail on older npm 10 with "Missing: … from lock file").
 
 > **Note**: Data lives in your browser's IndexedDB per origin. Export a backup before clearing
 > browser data, and use the Import button to restore it on another device/browser.
