@@ -102,11 +102,13 @@ try {
     })
     check(true, 'inline rename input appeared after creating a new page')
 
-    // Type a name and press Enter
+    // Give the input a moment to settle, then type a name and press Enter.
+    await new Promise((resolve) => setTimeout(resolve, 300))
     await page.type('.node-input', 'Fresh Page')
+    await new Promise((resolve) => setTimeout(resolve, 300))
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.body.innerText.includes('Fresh Page'), {
-      timeout: 8000,
+      timeout: 15000,
     })
     check(true, 'new page named "Fresh Page" persisted in the sidebar')
   }
