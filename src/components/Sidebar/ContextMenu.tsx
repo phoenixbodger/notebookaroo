@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FilePlus, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, Copy, FilePlus, FolderPlus, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import type { CreateParent, NodeKind, TreeNode } from '../../types'
 import { useSidebar } from './context'
@@ -14,7 +14,7 @@ interface MenuItem {
 export function ContextMenu() {
   const { menu, closeMenu, openEventRef } = useSidebar()
   const { createNode, renameNode, deleteNode, expandNode, navigateToPage } = useApp()
-  const { setEditing } = useSidebar()
+  const { setEditing, openMoveDialog } = useSidebar()
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x: 0, y: 0 })
 
@@ -57,6 +57,7 @@ export function ContextMenu() {
     expandNode,
     setEditing,
     navigateToPage,
+    openMoveDialog,
   }
   const items = menu.mode === 'add' ? buildAddItems(node, actions) : buildItems(node, actions)
 
@@ -96,6 +97,7 @@ interface MenuActions {
   expandNode: (id: string) => void
   setEditing: (edit: { kind: NodeKind; id: string } | null) => void
   navigateToPage: (id: string | null) => void
+  openMoveDialog: (node: TreeNode, mode: 'move' | 'copy') => void
 }
 
 type ChildParent = { type: NodeKind; id: string }
@@ -154,6 +156,17 @@ function buildItems(node: TreeNode, actions: MenuActions): (MenuItem | null)[] {
     addChild('page', { type: 'page', id: node.id }, 'New Sub-page', <FilePlus size={14} />)
   }
 
+  items.push(null)
+  items.push({
+    label: 'Move…',
+    icon: <ArrowRightLeft size={14} />,
+    onSelect: () => actions.openMoveDialog(node, 'move'),
+  })
+  items.push({
+    label: 'Copy…',
+    icon: <Copy size={14} />,
+    onSelect: () => actions.openMoveDialog(node, 'copy'),
+  })
   items.push(null)
   items.push({
     label: 'Rename',

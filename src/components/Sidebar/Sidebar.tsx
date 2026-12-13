@@ -3,7 +3,8 @@ import { Plus } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import type { DragPayload, TreeNode as TreeNodeType } from '../../types'
 import { ContextMenu } from './ContextMenu'
-import { SidebarContext, type MenuState, type SidebarDrag } from './context'
+import { MoveDialog } from './MoveDialog'
+import { SidebarContext, type MenuState, type MoveDialogState, type SidebarDrag } from './context'
 import { DropZone } from './DropZone'
 import { TreeNode } from './TreeNode'
 
@@ -11,6 +12,7 @@ export function Sidebar() {
   const { tree, createNode, editingNode, setEditingNode, sidebarOpen, setSidebarOpen } = useApp()
   const [drag, setDrag] = useState<SidebarDrag | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const [moveDialog, setMoveDialog] = useState<MoveDialogState | null>(null)
   const openEventRef = useRef<MouseEvent | null>(null)
 
   const startDrag = useCallback((payload: DragPayload, descendants: Set<string>) => {
@@ -34,6 +36,13 @@ export function Sidebar() {
     setMenu(null)
   }, [])
 
+  const openMoveDialog = useCallback((node: TreeNodeType, mode: 'move' | 'copy') => {
+    setMenu(null)
+    setMoveDialog({ node, mode })
+  }, [])
+
+  const closeMoveDialog = useCallback(() => setMoveDialog(null), [])
+
   const handleNewNotebook = useCallback(async () => {
     const id = await createNode('notebook', { type: 'root' })
     setEditingNode({ kind: 'notebook', id })
@@ -51,9 +60,26 @@ export function Sidebar() {
       openMenu,
       openAddMenu,
       closeMenu,
+      moveDialog,
+      openMoveDialog,
+      closeMoveDialog,
       openEventRef,
     }),
-    [drag, startDrag, endDrag, editingNode, setEditingNode, menu, openMenu, openAddMenu, closeMenu, openEventRef],
+    [
+      drag,
+      startDrag,
+      endDrag,
+      editingNode,
+      setEditingNode,
+      menu,
+      openMenu,
+      openAddMenu,
+      closeMenu,
+      moveDialog,
+      openMoveDialog,
+      closeMoveDialog,
+      openEventRef,
+    ],
   )
 
   return (
@@ -86,6 +112,7 @@ export function Sidebar() {
         </div>
       </aside>
       <ContextMenu />
+      {moveDialog && <MoveDialog node={moveDialog.node} mode={moveDialog.mode} />}
     </SidebarContext.Provider>
   )
 }

@@ -43,3 +43,26 @@ export function canDropOnNode(drag: SidebarDrag, node: TreeNode): boolean {
   }
   return drag.kind === 'page'
 }
+
+/**
+ * Whether a node may be moved or copied into the given container. For moves,
+ * targeting the node itself or one of its descendants is forbidden; copies may
+ * legally land inside their own descendants.
+ */
+export function canActOnContainer(
+  kind: NodeKind,
+  id: string,
+  descendants: Set<string>,
+  container: ContainerTarget,
+  isCopy: boolean,
+): boolean {
+  if (container.type === 'notebooks-root') return kind === 'notebook'
+  if (!isCopy && (id === container.id || descendants.has(container.id))) return false
+  if (container.type === 'notebook' || container.type === 'sectionGroup') {
+    return kind === 'sectionGroup' || kind === 'section'
+  }
+  if (container.type === 'section' || container.type === 'page') {
+    return kind === 'page'
+  }
+  return false
+}

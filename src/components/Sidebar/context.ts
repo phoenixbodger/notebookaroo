@@ -15,6 +15,11 @@ export interface MenuState {
   mode: 'context' | 'add'
 }
 
+export interface MoveDialogState {
+  node: TreeNode
+  mode: 'move' | 'copy'
+}
+
 export interface SidebarContextValue {
   drag: SidebarDrag | null
   startDrag: (payload: DragPayload, descendants: Set<string>) => void
@@ -26,6 +31,10 @@ export interface SidebarContextValue {
   /** Opens the "+" options menu (what can be added under `node`). */
   openAddMenu: (x: number, y: number, node: TreeNode, nativeEvent: MouseEvent) => void
   closeMenu: () => void
+  /** The currently-open move/copy destination picker, if any. */
+  moveDialog: MoveDialogState | null
+  openMoveDialog: (node: TreeNode, mode: 'move' | 'copy') => void
+  closeMoveDialog: () => void
   /** the native event that opened the current context menu (to ignore on close) */
   openEventRef: MutableRefObject<MouseEvent | null>
 }

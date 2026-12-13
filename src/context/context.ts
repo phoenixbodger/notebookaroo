@@ -17,6 +17,7 @@ export interface AppContextValue {
   renameNode: (kind: NodeKind, id: string, name: string) => Promise<void>
   deleteNode: (kind: NodeKind, id: string) => Promise<void>
   moveNode: (source: DragPayload, container: ContainerTarget, index: number) => Promise<void>
+  copyNode: (kind: NodeKind, id: string, container: ContainerTarget) => Promise<string>
   savePageContent: (id: string, content: string) => Promise<void>
   /** whether the mobile off-canvas sidebar drawer is open */
   sidebarOpen: boolean

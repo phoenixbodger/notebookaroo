@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRightLeft, ChevronDown, ChevronRight, Copy, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import type { TreeNode as TreeNodeType } from '../../types'
 import { collectDescendantIds } from '../../utils/tree'
@@ -16,7 +16,7 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
   const app = useApp()
   const sidebar = useSidebar()
   const { expandedIds, toggleExpanded, expandNode, selectNode, selectedNode, renameNode, moveNode, deleteNode } = app
-  const { drag, startDrag, endDrag, editing, setEditing, openMenu, openAddMenu } = sidebar
+  const { drag, startDrag, endDrag, editing, setEditing, openMenu, openAddMenu, openMoveDialog } = sidebar
 
   const [dragOver, setDragOver] = useState(false)
   const [name, setName] = useState(node.name)
@@ -52,6 +52,22 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
       openAddMenu(e.clientX, e.clientY, node, e.nativeEvent)
     },
     [node, openAddMenu],
+  )
+
+  const handleMove = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      openMoveDialog(node, 'move')
+    },
+    [node, openMoveDialog],
+  )
+
+  const handleCopy = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      openMoveDialog(node, 'copy')
+    },
+    [node, openMoveDialog],
   )
 
   const handleRename = useCallback(
@@ -179,6 +195,12 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
           >
             <button type="button" className="node-action" title="Add…" aria-label="Add…" onClick={handleOpenAddMenu}>
               <Plus size={13} />
+            </button>
+            <button type="button" className="node-action" title="Move…" aria-label="Move…" onClick={handleMove}>
+              <ArrowRightLeft size={13} />
+            </button>
+            <button type="button" className="node-action" title="Copy…" aria-label="Copy…" onClick={handleCopy}>
+              <Copy size={13} />
             </button>
             <button type="button" className="node-action" title="Rename" aria-label="Rename" onClick={handleRename}>
               <Pencil size={13} />

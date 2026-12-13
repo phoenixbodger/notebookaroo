@@ -1,4 +1,5 @@
 import type {
+  AppData,
   ContainerTarget,
   CreateParent,
   DragPayload,
@@ -7,8 +8,10 @@ import type {
   Page,
   Section,
   SectionGroup,
+  TreeNode,
 } from '../types'
 import { uid } from '../utils/id'
+import { buildTree, findTreeNode } from '../utils/tree'
 import { db, emptyDoc } from './db'
 
 const now = () => Date.now()
@@ -19,6 +22,14 @@ function clamp(n: number, lo: number, hi: number): number {
 
 function maxOrder(items: { order: number }[]): number {
   return items.reduce((max, item) => Math.max(max, item.order), -1) + 1
+}
+
+function byOrder<T extends { order: number }>(a: T, b: T): number {
+  return a.order - b.order
+}
+
+function sortedChildren(node: TreeNode): TreeNode[] {
+  return [...node.children].sort(byOrder)
 }
 
 /** Creates a new node of the given kind inside `parent` and returns its id. */
@@ -293,6 +304,46 @@ export async function moveNode(
 
       await db.sectionGroups.bulkPut(groupsToPut)
       await db.sections.bulkPut(sectionsToPut)
+
+      // Re-parented the subtree but the destination may be in another notebook.
+      // Keep every descendant's notebookId in sync so the subtree doesn't end
+      // up referencing its old notebook.
+      if (source.kind === 'sectionGroup') {
+        const groupIds = await descendantGroupIds(source.id)
+        const sectionsToFix: Section[] = []
+        for (const gid of groupIds) {
+          const secs = await db.sections.where('parentId').equals(gid).toArray()
+          sectionsToFix.push(...secs)
+        }
+        const groupsToFix = await db.sectionGroups.where('id').anyOf(groupIds).toArray()
+        const pageIds: string[] = []
+        for (const s of sectionsToFix) await collectPages(s.id, null, pageIds)
+        const pagesToFix = await db.pages.where('id').anyOf(pageIds).toArray()
+        groupsToFix.forEach((g) => {
+          g.notebookId = notebookId
+          g.updatedAt = t
+        })
+        sectionsToFix.forEach((s) => {
+          s.notebookId = notebookId
+          s.updatedAt = t
+        })
+        pagesToFix.forEach((p) => {
+          p.notebookId = notebookId
+          p.updatedAt = t
+        })
+        await db.sectionGroups.bulkPut(groupsToFix)
+        await db.sections.bulkPut(sectionsToFix)
+        await db.pages.bulkPut(pagesToFix)
+      } else if (source.kind === 'section') {
+        const pageIds: string[] = []
+        await collectPages(source.id, null, pageIds)
+        const pagesToFix = await db.pages.where('id').anyOf(pageIds).toArray()
+        pagesToFix.forEach((p) => {
+          p.notebookId = notebookId
+          p.updatedAt = t
+        })
+        await db.pages.bulkPut(pagesToFix)
+      }
       return
     }
 
@@ -342,7 +393,236 @@ export async function moveNode(
     sourceRec.updatedAt = t
 
     await db.pages.bulkPut(reordered)
+
+    // If the page (and its sub-pages) landed in another notebook, sync every
+    // descendant page's notebookId.
+    const pageIds = await descendantPageIds(source.id)
+    const pagesToFix = (await db.pages.where('id').anyOf(pageIds).toArray()).filter(
+      (p) => p.id !== source.id,
+    )
+    pagesToFix.forEach((p) => {
+      p.notebookId = notebookId
+      p.updatedAt = t
+    })
+    if (pagesToFix.length) await db.pages.bulkPut(pagesToFix)
   })
+}
+
+/** Clones a section group and its whole subtree (nested groups + sections + pages). */
+async function cloneSectionGroup(
+  node: TreeNode,
+  notebookId: string,
+  parentId: string | null,
+  order: number,
+  name: string,
+  t: number,
+): Promise<string> {
+  const id = uid()
+  await db.sectionGroups.add({ id, notebookId, parentId, name, order, createdAt: t, updatedAt: t })
+  const children = sortedChildren(node)
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i]
+    if (child.kind === 'sectionGroup') await cloneSectionGroup(child, notebookId, id, i, child.name, t)
+    else await cloneSection(child, notebookId, id, i, child.name, t)
+  }
+  return id
+}
+
+/** Clones a section and all of its pages (with their sub-pages). */
+async function cloneSection(
+  node: TreeNode,
+  notebookId: string,
+  parentId: string | null,
+  order: number,
+  name: string,
+  t: number,
+): Promise<string> {
+  const id = uid()
+  await db.sections.add({ id, notebookId, parentId, name, order, createdAt: t, updatedAt: t })
+  const children = sortedChildren(node)
+  for (let i = 0; i < children.length; i++) {
+    await clonePage(children[i], id, null, i, children[i].name, notebookId, t)
+  }
+  return id
+}
+
+/** Clones a page and its sub-pages, re-parenting into the given context. */
+async function clonePage(
+  node: TreeNode,
+  sectionId: string,
+  parentPageId: string | null,
+  order: number,
+  title: string,
+  notebookId: string,
+  t: number,
+): Promise<string> {
+  const original = (await db.pages.get(node.id))!
+  const id = uid()
+  await db.pages.add({
+    id,
+    notebookId,
+    sectionId,
+    parentPageId,
+    title,
+    content: original.content,
+    order,
+    createdAt: t,
+    updatedAt: t,
+  })
+  const children = sortedChildren(node)
+  for (let i = 0; i < children.length; i++) {
+    await clonePage(children[i], sectionId, id, i, children[i].name, notebookId, t)
+  }
+  return id
+}
+
+/**
+ * Copies a node and its entire subtree (deep copy with fresh ids) into
+ * `container`, appended at the end of the destination's children. Returns the
+ * id of the newly created root copy.
+ */
+export async function copyNode(
+  kind: NodeKind,
+  id: string,
+  container: ContainerTarget,
+): Promise<string> {
+  const [notebooks, sectionGroups, sections, pages] = await Promise.all([
+    db.notebooks.toArray(),
+    db.sectionGroups.toArray(),
+    db.sections.toArray(),
+    db.pages.toArray(),
+  ])
+  const data: AppData = { notebooks, sectionGroups, sections, pages }
+  const source = findTreeNode(buildTree(data), id)
+  if (!source) return ''
+
+  const t = now()
+  const rootName = `${source.name} (copy)`
+
+  return db.transaction('rw', [db.notebooks, db.sectionGroups, db.sections, db.pages], async () => {
+    if (kind === 'notebook') {
+      if (container.type !== 'notebooks-root') return ''
+      const notebookId = uid()
+      await db.notebooks.add({
+        id: notebookId,
+        name: rootName,
+        order: maxOrder(notebooks),
+        createdAt: t,
+        updatedAt: t,
+      })
+      const children = sortedChildren(source)
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i]
+        if (child.kind === 'sectionGroup') await cloneSectionGroup(child, notebookId, null, i, child.name, t)
+        else await cloneSection(child, notebookId, null, i, child.name, t)
+      }
+      return notebookId
+    }
+
+    if (kind === 'sectionGroup' || kind === 'section') {
+      if (container.type !== 'notebook' && container.type !== 'sectionGroup') return ''
+
+      let notebookId: string
+      let parentId: string | null
+      if (container.type === 'notebook') {
+        notebookId = container.id
+        parentId = null
+      } else {
+        const group = await db.sectionGroups.get(container.id)
+        if (!group) return ''
+        notebookId = group.notebookId
+        parentId = container.id
+      }
+
+      const groups = await db.sectionGroups
+        .where('notebookId')
+        .equals(notebookId)
+        .filter((g) => g.parentId === parentId)
+        .toArray()
+      const siblingSections = await db.sections
+        .where('notebookId')
+        .equals(notebookId)
+        .filter((s) => s.parentId === parentId)
+        .toArray()
+      const order = maxOrder([...groups, ...siblingSections])
+
+      const children = sortedChildren(source)
+      if (kind === 'sectionGroup') {
+        const gid = uid()
+        await db.sectionGroups.add({ id: gid, notebookId, parentId, name: rootName, order, createdAt: t, updatedAt: t })
+        for (let i = 0; i < children.length; i++) {
+          const child = children[i]
+          if (child.kind === 'sectionGroup') await cloneSectionGroup(child, notebookId, gid, i, child.name, t)
+          else await cloneSection(child, notebookId, gid, i, child.name, t)
+        }
+        return gid
+      }
+
+      const sid = uid()
+      await db.sections.add({ id: sid, notebookId, parentId, name: rootName, order, createdAt: t, updatedAt: t })
+      for (let i = 0; i < children.length; i++) {
+        await clonePage(children[i], sid, null, i, children[i].name, notebookId, t)
+      }
+      return sid
+    }
+
+    // page
+    if (container.type !== 'section' && container.type !== 'page') return ''
+    return copyPageInto(id, container, source, t, rootName)
+  })
+}
+
+/** Copies a single page (with its sub-pages) into the given section/page container. */
+async function copyPageInto(
+  id: string,
+  container: ContainerTarget,
+  source: TreeNode,
+  t: number,
+  rootName: string,
+): Promise<string> {
+  let sectionId: string
+  let parentPageId: string | null
+  let notebookId: string
+  if (container.type === 'section') {
+    const section = await db.sections.get(container.id)
+    if (!section) return ''
+    sectionId = section.id
+    notebookId = section.notebookId
+    parentPageId = null
+  } else if (container.type === 'page') {
+    const page = await db.pages.get(container.id)
+    if (!page) return ''
+    sectionId = page.sectionId
+    notebookId = page.notebookId
+    parentPageId = page.id
+  } else {
+    return ''
+  }
+
+  const siblings = await db.pages
+    .where('sectionId')
+    .equals(sectionId)
+    .filter((p) => p.parentPageId === parentPageId)
+    .toArray()
+  const order = maxOrder(siblings)
+  const original = (await db.pages.get(id))!
+  const pid = uid()
+  await db.pages.add({
+    id: pid,
+    notebookId,
+    sectionId,
+    parentPageId,
+    title: rootName,
+    content: original.content,
+    order,
+    createdAt: t,
+    updatedAt: t,
+  })
+  const children = sortedChildren(source)
+  for (let i = 0; i < children.length; i++) {
+    await clonePage(children[i], sectionId, pid, i, children[i].name, notebookId, t)
+  }
+  return pid
 }
 
 /** Exports the entire database as a JSON payload. */

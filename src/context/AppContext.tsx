@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { AppData, ContainerTarget, CreateParent, DragPayload, NodeKind, TreeNode } from '../types'
 import { db, seedIfEmpty } from '../services/db'
 import {
+  copyNode as copyNodeService,
   createNode as createNodeService,
   deleteNode as deleteNodeService,
   moveNode as moveNodeService,
@@ -160,6 +161,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (source: DragPayload, container: ContainerTarget, index: number) => moveNodeService(source, container, index),
     [],
   )
+  const copyNode = useCallback(
+    (kind: NodeKind, id: string, container: ContainerTarget) => copyNodeService(kind, id, container),
+    [],
+  )
   const savePageContent = useCallback((id: string, content: string) => savePageContentService(id, content), [])
 
   const value = useMemo<AppContextValue | null>(() => {
@@ -180,6 +185,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       renameNode,
       deleteNode,
       moveNode,
+      copyNode,
       savePageContent,
       sidebarOpen,
       setSidebarOpen,
@@ -200,6 +206,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     renameNode,
     deleteNode,
     moveNode,
+    copyNode,
     savePageContent,
     sidebarOpen,
     setSidebarOpen,
