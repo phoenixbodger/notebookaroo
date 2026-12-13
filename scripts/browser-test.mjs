@@ -81,37 +81,159 @@ try {
   const hasHeading = await page.$eval('.tiptap-editor h1', (el) => el.textContent)
   check(hasHeading.includes('Welcome to Notebookaroo'), 'editor heading rendered')
 
-  // Create a new page via the "+" button on the Welcome section row.
+  // Create a new page via the "+" options menu on the Welcome section row.
   const addClicked = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.tree-node')]
     const sectionRow = rows.find(
       (r) => r.textContent.includes('Welcome') && !r.textContent.includes('Notebookaroo'),
     )
-    const btn = sectionRow?.querySelector('.add-btn')
+    const btn = sectionRow?.querySelector('.node-action[title="Add…"]')
     if (btn) {
       btn.click()
       return true
     }
     return false
   })
-  check(addClicked, 'clicked the add button on the Welcome section')
+  check(addClicked, 'clicked the add (+) button on the Welcome section')
 
   if (addClicked) {
-    await page.waitForFunction(() => document.querySelector('.node-input') !== null, {
-      timeout: 8000,
+    // The "+" button opens a menu of add options — pick "New Page".
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('.context-menu-item')].some((b) => b.textContent?.trim() === 'New Page'),
+      { timeout: 8000 },
+    )
+    const addMenuPicked = await page.evaluate(() => {
+      const item = [...document.querySelectorAll('.context-menu-item')].find(
+        (b) => b.textContent?.trim() === 'New Page',
+      )
+      if (item) {
+        item.click()
+        return true
+      }
+      return false
     })
-    check(true, 'inline rename input appeared after creating a new page')
+    check(addMenuPicked, 'add menu offers "New Page" for a section and it was picked')
 
-    // Give the input a moment to settle, then type a name and press Enter.
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    await page.type('.node-input', 'Fresh Page')
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // New pages open straight into the editor; set its title there.
+    await page.waitForFunction(() => document.querySelector('.page-title-input') !== null, { timeout: 8000 })
+    const untitled = await page.$eval('.page-title-input', (el) => el.value)
+    check(untitled === 'Untitled page', `new page opens in the editor (title: "${untitled}")`)
+
+    await page.click('.page-title-input')
+    await page.keyboard.down('Control')
+    await page.keyboard.press('A')
+    await page.keyboard.up('Control')
+    await page.keyboard.type('Fresh Page')
     await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.body.innerText.includes('Fresh Page'), {
-      timeout: 15000,
-    })
-    check(true, 'new page named "Fresh Page" persisted in the sidebar')
+    await page.waitForFunction(() => document.body.innerText.includes('Fresh Page'), { timeout: 15000 })
+    check(true, 'new page titled "Fresh Page" persisted in the sidebar')
   }
+
+  // Rename via the pencil icon (inline rename input).
+  const renameClicked = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.tree-node')]
+    const row = rows.find((r) => r.textContent.includes('Fresh Page'))
+    const btn = row?.querySelector('.node-action[title="Rename"]')
+    if (btn) {
+      btn.click()
+      return true
+    }
+    return false
+  })
+  check(renameClicked, 'clicked the rename (pencil) button')
+
+  if (renameClicked) {
+    await page.waitForFunction(() => document.querySelector('.node-input') !== null, { timeout: 8000 })
+    check(true, 'inline rename input appeared after clicking the pencil')
+    await new Promise((resolve) => setTimeout(resolve, 250)) // let the input autofocus + select
+    await page.keyboard.type('Renamed Page')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => document.body.innerText.includes('Renamed Page'), { timeout: 15000 })
+    check(true, 'rename via pencil button persisted as "Renamed Page"')
+  }
+
+  // Delete via the trash icon (with a confirmation popup).
+  let deleteDialogMsg = ''
+  page.on('dialog', (dialog) => {
+    deleteDialogMsg = dialog.message()
+    dialog.accept()
+  })
+  const deleteClicked = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.tree-node')]
+    const row = rows.find((r) => r.textContent.includes('Renamed Page'))
+    const btn = row?.querySelector('.node-action[title="Delete"]')
+    if (btn) {
+      btn.click()
+      return true
+    }
+    return false
+  })
+  check(deleteClicked, 'clicked the delete (trash) button')
+
+  if (deleteClicked) {
+    await page.waitForFunction(() => !document.body.innerText.includes('Renamed Page'), { timeout: 15000 })
+    check(deleteDialogMsg.includes('Renamed Page'), `confirmation popup asked before deleting (msg: "${deleteDialogMsg}")`)
+    check(true, 'page deleted through the trash icon was removed from the sidebar')
+  }
+
+  // Re-open a page so there is an editor for the autosave check below.
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll('.tree-node')].find((r) => r.textContent.includes('Welcome to Notebookaroo'))
+    row?.click()
+  })
+  await page.waitForFunction(() => document.querySelector('.tiptap-editor p') !== null, { timeout: 8000 })
+  check(true, 'reopened a page for the autosave check')
+
+  // ---- Mobile responsive view (phone-sized viewport) ----
+  const mobile = await browser.newPage()
+  await mobile.setViewport({ width: 375, height: 667 })
+  const mobileErrors = []
+  mobile.on('console', (msg) => {
+    if (msg.type() === 'error') mobileErrors.push(msg.text())
+  })
+  mobile.on('pageerror', (err) => mobileErrors.push(`pageerror: ${err.message}`))
+  await mobile.goto(URL, { waitUntil: 'networkidle0', timeout: 30000 })
+  await mobile.waitForFunction(() => document.body.innerText.includes('Getting Started'), { timeout: 15000 })
+
+  const menuVisible = await mobile.$eval('.header-menu-btn', (el) => {
+    const s = getComputedStyle(el)
+    return s.display !== 'none' && s.visibility !== 'hidden' && el.getBoundingClientRect().width > 0
+  })
+  check(menuVisible, 'hamburger menu button is visible on a phone-sized viewport')
+
+  const closedX = await mobile.$eval('.sidebar', (el) => el.getBoundingClientRect().left)
+  check(closedX < 0, 'sidebar drawer is hidden off-canvas when closed')
+
+  await mobile.click('.header-menu-btn')
+  await new Promise((resolve) => setTimeout(resolve, 400)) // let the slide-in transition settle
+  const openX = await mobile.$eval('.sidebar', (el) => el.getBoundingClientRect().left)
+  check(openX >= 0, 'sidebar drawer slides in when opened')
+  const backdropVisible = await mobile.$eval('.sidebar-backdrop', (el) => getComputedStyle(el).display !== 'none')
+  check(backdropVisible, 'backdrop overlay is shown behind the open drawer')
+
+  // Selecting a page should auto-close the drawer and leave the editor full-width.
+  // First expand the Welcome section so its page is visible in the drawer.
+  await mobile.evaluate(() => {
+    const rows = [...document.querySelectorAll('.tree-node')]
+    const sectionRow = rows.find((r) => r.textContent.includes('Welcome') && !r.textContent.includes('Notebookaroo'))
+    const chevron = sectionRow?.querySelector('.chevron')
+    chevron?.click()
+  })
+  await mobile.waitForFunction(
+    () => [...document.querySelectorAll('.tree-node')].some((r) => r.textContent.includes('Welcome to Notebookaroo')),
+    { timeout: 8000 },
+  )
+  await mobile.evaluate(() => {
+    const row = [...document.querySelectorAll('.tree-node')].find((r) => r.textContent.includes('Welcome to Notebookaroo'))
+    row?.click()
+  })
+  await mobile.waitForFunction(() => document.querySelector('.toolbar') !== null, { timeout: 8000 })
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  const closedAfterNav = await mobile.$eval('.sidebar', (el) => el.getBoundingClientRect().left)
+  check(closedAfterNav < 0, 'drawer auto-closes after selecting a page')
+  const mainW = await mobile.$eval('.main', (el) => el.getBoundingClientRect().width)
+  check(mainW > 300, `main editor takes full mobile width (${Math.round(mainW)}px)`)
+  await mobile.close()
 
   // Verify autosave persists editor content: type into the editor and wait.
   await page.click('.tiptap-editor p')

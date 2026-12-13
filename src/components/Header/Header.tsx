@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Download, NotebookPen, Upload } from 'lucide-react'
+import { Download, Menu, NotebookPen, Upload, X } from 'lucide-react'
+import { useApp } from '../../context/useApp'
 import { exportAll, importAll, type BackupPayload } from '../../services/storage'
 
 function download(filename: string, text: string): void {
@@ -15,6 +16,7 @@ function download(filename: string, text: string): void {
 export function Header() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const { sidebarOpen, setSidebarOpen } = useApp()
 
   const handleExport = async () => {
     setBusy(true)
@@ -48,6 +50,16 @@ export function Header() {
   return (
     <header className="header">
       <div className="header-brand">
+        <button
+          type="button"
+          className="header-menu-btn"
+          title={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+          aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+        >
+          {sidebarOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
         <NotebookPen size={20} strokeWidth={2} />
         <span className="header-title">Notebookaroo</span>
       </div>

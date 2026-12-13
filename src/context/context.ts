@@ -18,6 +18,9 @@ export interface AppContextValue {
   deleteNode: (kind: NodeKind, id: string) => Promise<void>
   moveNode: (source: DragPayload, container: ContainerTarget, index: number) => Promise<void>
   savePageContent: (id: string, content: string) => Promise<void>
+  /** whether the mobile off-canvas sidebar drawer is open */
+  sidebarOpen: boolean
+  setSidebarOpen: (open: boolean) => void
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)

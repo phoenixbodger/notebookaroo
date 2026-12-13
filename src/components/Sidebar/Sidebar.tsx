@@ -8,7 +8,7 @@ import { DropZone } from './DropZone'
 import { TreeNode } from './TreeNode'
 
 export function Sidebar() {
-  const { tree, createNode, editingNode, setEditingNode } = useApp()
+  const { tree, createNode, editingNode, setEditingNode, sidebarOpen, setSidebarOpen } = useApp()
   const [drag, setDrag] = useState<SidebarDrag | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
   const openEventRef = useRef<MouseEvent | null>(null)
@@ -21,7 +21,12 @@ export function Sidebar() {
 
   const openMenu = useCallback((x: number, y: number, node: TreeNodeType, nativeEvent: MouseEvent) => {
     openEventRef.current = nativeEvent
-    setMenu({ x, y, node })
+    setMenu({ x, y, node, mode: 'context' })
+  }, [])
+
+  const openAddMenu = useCallback((x: number, y: number, node: TreeNodeType, nativeEvent: MouseEvent) => {
+    openEventRef.current = nativeEvent
+    setMenu({ x, y, node, mode: 'add' })
   }, [])
 
   const closeMenu = useCallback(() => {
@@ -32,7 +37,8 @@ export function Sidebar() {
   const handleNewNotebook = useCallback(async () => {
     const id = await createNode('notebook', { type: 'root' })
     setEditingNode({ kind: 'notebook', id })
-  }, [createNode, setEditingNode])
+    setSidebarOpen(false)
+  }, [createNode, setEditingNode, setSidebarOpen])
 
   const value = useMemo(
     () => ({
@@ -43,15 +49,17 @@ export function Sidebar() {
       setEditing: setEditingNode,
       menu,
       openMenu,
+      openAddMenu,
       closeMenu,
       openEventRef,
     }),
-    [drag, startDrag, endDrag, editingNode, setEditingNode, menu, openMenu, closeMenu, openEventRef],
+    [drag, startDrag, endDrag, editingNode, setEditingNode, menu, openMenu, openAddMenu, closeMenu, openEventRef],
   )
 
   return (
     <SidebarContext.Provider value={value}>
-      <aside className="sidebar">
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`sidebar${sidebarOpen ? ' open' : ''}`}>
         <div className="sidebar-header">
           <span className="sidebar-title">Notebooks</span>
           <button type="button" className="icon-btn" title="New notebook" onClick={() => void handleNewNotebook()}>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronRight, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
-import type { CreateParent, NodeKind, TreeNode as TreeNodeType } from '../../types'
+import type { TreeNode as TreeNodeType } from '../../types'
 import { collectDescendantIds } from '../../utils/tree'
 import { useSidebar } from './context'
 import { DropZone } from './DropZone'
@@ -15,8 +15,8 @@ interface TreeNodeProps {
 export function TreeNode({ node, depth }: TreeNodeProps) {
   const app = useApp()
   const sidebar = useSidebar()
-  const { expandedIds, toggleExpanded, expandNode, selectNode, selectedNode, createNode, renameNode, moveNode } = app
-  const { drag, startDrag, endDrag, editing, setEditing, openMenu } = sidebar
+  const { expandedIds, toggleExpanded, expandNode, selectNode, selectedNode, renameNode, moveNode, deleteNode } = app
+  const { drag, startDrag, endDrag, editing, setEditing, openMenu, openAddMenu } = sidebar
 
   const [dragOver, setDragOver] = useState(false)
   const [name, setName] = useState(node.name)
@@ -46,24 +46,27 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
     selectNode(node.kind, node.id)
   }, [node, selectNode])
 
-  const handleAdd = useCallback(
-    async (e: React.MouseEvent) => {
+  const handleOpenAddMenu = useCallback(
+    (e: React.MouseEvent) => {
       e.stopPropagation()
-      if (node.kind === 'notebook' || node.kind === 'sectionGroup') expandNode(node.id)
-      const kind: NodeKind = node.kind === 'section' || node.kind === 'page' ? 'page' : 'section'
-      const parent: CreateParent =
-        node.kind === 'page'
-          ? { type: 'page', id: node.id }
-          : node.kind === 'section'
-            ? { type: 'section', id: node.id }
-            : node.kind === 'sectionGroup'
-              ? { type: 'sectionGroup', id: node.id }
-              : { type: 'notebook', id: node.id }
-      const id = await createNode(kind, parent)
-      setEditing({ kind, id })
+      openAddMenu(e.clientX, e.clientY, node, e.nativeEvent)
     },
-    [node.kind, node.id, createNode, setEditing, expandNode],
+    [node, openAddMenu],
   )
+
+  const handleRename = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation()
+      setEditing({ kind: node.kind, id: node.id })
+    },
+    [node, setEditing],
+  )
+
+  const handleDelete = useCallback(() => {
+    if (window.confirm(`Delete "${node.name}" and everything inside it?`)) {
+      void deleteNode(node.kind, node.id)
+    }
+  }, [node, deleteNode])
 
   const handleDragStart = useCallback(
     (e: React.DragEvent) => {
@@ -106,13 +109,6 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
     if (trimmed && trimmed !== node.name) void renameNode(node.kind, node.id, trimmed)
     setEditing(null)
   }, [isEditing, name, node, renameNode, setEditing])
-
-  const childLabel =
-    node.kind === 'notebook' || node.kind === 'sectionGroup'
-      ? 'Section'
-      : node.kind === 'section'
-        ? 'Page'
-        : 'Sub-page'
 
   return (
     <>
@@ -175,15 +171,29 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
             {node.name}
           </span>
         )}
-        <button
-          type="button"
-          className="add-btn"
-          title={`New ${childLabel}`}
-          onClick={(e) => void handleAdd(e)}
-          onMouseDown={(e) => e.stopPropagation()}
-        >
-          <Plus size={13} />
-        </button>
+        {!isEditing && (
+          <span
+            className="node-actions"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button type="button" className="node-action" title="Add…" aria-label="Add…" onClick={handleOpenAddMenu}>
+              <Plus size={13} />
+            </button>
+            <button type="button" className="node-action" title="Rename" aria-label="Rename" onClick={handleRename}>
+              <Pencil size={13} />
+            </button>
+            <button
+              type="button"
+              className="node-action danger"
+              title="Delete"
+              aria-label="Delete"
+              onClick={handleDelete}
+            >
+              <Trash2 size={13} />
+            </button>
+          </span>
+        )}
       </div>
       {expanded && hasChildren && (
         <div className="tree-children">

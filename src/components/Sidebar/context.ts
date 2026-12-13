@@ -11,6 +11,8 @@ export interface MenuState {
   x: number
   y: number
   node: TreeNode
+  /** 'context' = full right-click menu; 'add' = the "+" options menu */
+  mode: 'context' | 'add'
 }
 
 export interface SidebarContextValue {
@@ -21,6 +23,8 @@ export interface SidebarContextValue {
   setEditing: (edit: { kind: NodeKind; id: string } | null) => void
   menu: MenuState | null
   openMenu: (x: number, y: number, node: TreeNode, nativeEvent: MouseEvent) => void
+  /** Opens the "+" options menu (what can be added under `node`). */
+  openAddMenu: (x: number, y: number, node: TreeNode, nativeEvent: MouseEvent) => void
   closeMenu: () => void
   /** the native event that opened the current context menu (to ignore on close) */
   openEventRef: MutableRefObject<MouseEvent | null>

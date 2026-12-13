@@ -13,7 +13,7 @@ interface MenuItem {
 
 export function ContextMenu() {
   const { menu, closeMenu, openEventRef } = useSidebar()
-  const { createNode, renameNode, deleteNode, expandNode } = useApp()
+  const { createNode, renameNode, deleteNode, expandNode, navigateToPage } = useApp()
   const { setEditing } = useSidebar()
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ x: 0, y: 0 })
@@ -50,13 +50,15 @@ export function ContextMenu() {
   if (!menu) return null
 
   const node = menu.node
-  const items = buildItems(node, {
+  const actions = {
     createNode,
     renameNode,
     deleteNode,
     expandNode,
     setEditing,
-  })
+    navigateToPage,
+  }
+  const items = menu.mode === 'add' ? buildAddItems(node, actions) : buildItems(node, actions)
 
   return (
     <div
@@ -93,15 +95,19 @@ interface MenuActions {
   deleteNode: (kind: NodeKind, id: string) => Promise<void>
   expandNode: (id: string) => void
   setEditing: (edit: { kind: NodeKind; id: string } | null) => void
+  navigateToPage: (id: string | null) => void
 }
 
 type ChildParent = { type: NodeKind; id: string }
 
-function buildItems(node: TreeNode, actions: MenuActions): (MenuItem | null)[] {
-  const items: (MenuItem | null)[] = []
-  const { createNode, expandNode, setEditing } = actions
-
-  const addChild = (kind: NodeKind, parent: ChildParent, label: string, icon: React.ReactNode) => {
+/**
+ * Returns an `addChild(kind, parent, label, icon)` helper bound to the given
+ * item list. Items create a child, expand its new parent and either open the
+ * page in the editor (pages) or start an inline rename (everything else).
+ */
+function makeAddChild(actions: MenuActions, items: (MenuItem | null)[]) {
+  const { createNode, expandNode, setEditing, navigateToPage } = actions
+  return (kind: NodeKind, parent: ChildParent, label: string, icon: React.ReactNode) => {
     items.push({
       label,
       icon,
@@ -109,11 +115,35 @@ function buildItems(node: TreeNode, actions: MenuActions): (MenuItem | null)[] {
         void (async () => {
           const id = await createNode(kind, parent)
           expandNode(parent.id)
-          setEditing({ kind, id })
+          // Pages open in the editor immediately; other node kinds start an inline rename.
+          if (kind === 'page') navigateToPage(id)
+          else setEditing({ kind, id })
         })()
       },
     })
   }
+}
+
+/** Items shown by the "+" button: only the add-child options for this node. */
+function buildAddItems(node: TreeNode, actions: MenuActions): MenuItem[] {
+  const items: MenuItem[] = []
+  const addChild = makeAddChild(actions, items)
+
+  if (node.kind === 'notebook' || node.kind === 'sectionGroup') {
+    addChild('section', { type: node.kind, id: node.id }, 'New Section', <Plus size={14} />)
+    addChild('sectionGroup', { type: node.kind, id: node.id }, 'New Section Group', <FolderPlus size={14} />)
+  } else if (node.kind === 'section') {
+    addChild('page', { type: 'section', id: node.id }, 'New Page', <FilePlus size={14} />)
+  } else {
+    addChild('page', { type: 'page', id: node.id }, 'New Sub-page', <FilePlus size={14} />)
+  }
+  return items
+}
+
+function buildItems(node: TreeNode, actions: MenuActions): (MenuItem | null)[] {
+  const items: (MenuItem | null)[] = []
+  const { setEditing } = actions
+  const addChild = makeAddChild(actions, items)
 
   if (node.kind === 'notebook' || node.kind === 'sectionGroup') {
     addChild('section', { type: node.kind, id: node.id }, 'New Section', <Plus size={14} />)

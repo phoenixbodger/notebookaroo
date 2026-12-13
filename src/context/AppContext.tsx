@@ -35,12 +35,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const tree = useMemo(() => (data ? buildTree(data) : []), [data])
 
-  const { pageId, navigateToPage } = useHashRoute()
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+
+  const { pageId, navigateToPage: rawNavigateToPage } = useHashRoute()
+
+  // Ids we have navigated to but that may not be in the live-query data yet
+  // (e.g. a page created through the sidebar moments before its row reached us).
+  const pendingNavPagesRef = useRef<Set<string>>(new Set())
+
+  // Wrap the router so any navigation also closes the mobile drawer (so the
+  // chosen page is immediately visible full-width on phones). Newly created
+  // pages are also remembered until their row reaches a data snapshot, so the
+  // "routed page no longer exists" cleanup below does not race the creation.
+  const navigateToPage = useCallback(
+    (id: string | null) => {
+      if (id) pendingNavPagesRef.current.add(id)
+      rawNavigateToPage(id)
+      setSidebarOpen(false)
+    },
+    [rawNavigateToPage, setSidebarOpen],
+  )
 
   const [selected, setSelected] = useState<{ kind: NodeKind; id: string } | null>(null)
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
   const [editingNode, setEditingNode] = useState<{ kind: NodeKind; id: string } | null>(null)
   const initializedRef = useRef(false)
+
+  // If the viewport grows back to desktop size, the drawer is no longer needed.
+  useEffect(() => {
+    if (!window.matchMedia) return
+    const mq = window.matchMedia('(min-width: 721px)')
+    const onChange = () => {
+      if (mq.matches) setSidebarOpen(false)
+    }
+    mq.addEventListener('change', onChange)
+    onChange()
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     if (tree.length > 0 && !initializedRef.current) {
@@ -105,9 +136,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [navigateToPage],
   )
 
+  // Drop pending-page tracking once the id has been confirmed by a data
+  // snapshot, so deletion of a viewed page is still detected by the effect
+  // just below.
+  useEffect(() => {
+    if (!data) return
+    for (const id of pendingNavPagesRef.current) {
+      if (data.pages.some((p) => p.id === id)) pendingNavPagesRef.current.delete(id)
+    }
+  }, [data])
+
   // If the routed page no longer exists (e.g. deleted), clear the route.
   useEffect(() => {
-    if (pageId && data && !data.pages.some((p) => p.id === pageId)) {
+    if (pageId && data && !data.pages.some((p) => p.id === pageId) && !pendingNavPagesRef.current.has(pageId)) {
       navigateToPage(null)
     }
   }, [pageId, data, navigateToPage])
@@ -140,6 +181,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteNode,
       moveNode,
       savePageContent,
+      sidebarOpen,
+      setSidebarOpen,
     }
   }, [
     data,
@@ -158,6 +201,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     deleteNode,
     moveNode,
     savePageContent,
+    sidebarOpen,
+    setSidebarOpen,
   ])
 
   if (!value) {
