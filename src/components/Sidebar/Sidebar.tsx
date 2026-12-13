@@ -1,0 +1,83 @@
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
+import { useApp } from '../../context/useApp'
+import type { DragPayload, TreeNode as TreeNodeType } from '../../types'
+import { ContextMenu } from './ContextMenu'
+import { SidebarContext, type MenuState, type SidebarDrag } from './context'
+import { DropZone } from './DropZone'
+import { TreeNode } from './TreeNode'
+
+export function Sidebar() {
+  const { tree, createNode, editingNode, setEditingNode } = useApp()
+  const [drag, setDrag] = useState<SidebarDrag | null>(null)
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  const openEventRef = useRef<MouseEvent | null>(null)
+
+  const startDrag = useCallback((payload: DragPayload, descendants: Set<string>) => {
+    setDrag({ ...payload, descendants })
+  }, [])
+
+  const endDrag = useCallback(() => setDrag(null), [])
+
+  const openMenu = useCallback((x: number, y: number, node: TreeNodeType, nativeEvent: MouseEvent) => {
+    openEventRef.current = nativeEvent
+    setMenu({ x, y, node })
+  }, [])
+
+  const closeMenu = useCallback(() => {
+    openEventRef.current = null
+    setMenu(null)
+  }, [])
+
+  const handleNewNotebook = useCallback(async () => {
+    const id = await createNode('notebook', { type: 'root' })
+    setEditingNode({ kind: 'notebook', id })
+  }, [createNode, setEditingNode])
+
+  const value = useMemo(
+    () => ({
+      drag,
+      startDrag,
+      endDrag,
+      editing: editingNode,
+      setEditing: setEditingNode,
+      menu,
+      openMenu,
+      closeMenu,
+      openEventRef,
+    }),
+    [drag, startDrag, endDrag, editingNode, setEditingNode, menu, openMenu, closeMenu, openEventRef],
+  )
+
+  return (
+    <SidebarContext.Provider value={value}>
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <span className="sidebar-title">Notebooks</span>
+          <button type="button" className="icon-btn" title="New notebook" onClick={() => void handleNewNotebook()}>
+            <Plus size={16} />
+          </button>
+        </div>
+        <div className="sidebar-scroll">
+          {tree.length === 0 ? (
+            <div className="sidebar-empty">
+              <p>No notebooks yet.</p>
+              <button type="button" className="btn-primary" onClick={() => void handleNewNotebook()}>
+                Create a notebook
+              </button>
+            </div>
+          ) : (
+            tree.map((nb, i) => (
+              <Fragment key={nb.id}>
+                <DropZone container={{ type: 'notebooks-root' }} index={i} />
+                <TreeNode node={nb} depth={0} />
+              </Fragment>
+            ))
+          )}
+          {tree.length > 0 && <DropZone container={{ type: 'notebooks-root' }} index={tree.length} />}
+        </div>
+      </aside>
+      <ContextMenu />
+    </SidebarContext.Provider>
+  )
+}

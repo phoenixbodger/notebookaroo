@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { ReactNode } from 'react'
+import type { AppData, ContainerTarget, CreateParent, DragPayload, NodeKind, TreeNode } from '../types'
+import { db, seedIfEmpty } from '../services/db'
+import {
+  createNode as createNodeService,
+  deleteNode as deleteNodeService,
+  moveNode as moveNodeService,
+  renameNode as renameNodeService,
+  savePageContent as savePageContentService,
+} from '../services/storage'
+import { buildTree, getAncestorIds } from '../utils/tree'
+import { useHashRoute } from '../hooks/useHashRoute'
+import { AppContext, type AppContextValue } from './context'
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const notebooks = useLiveQuery(() => db.notebooks.toArray(), [])
+  const sectionGroups = useLiveQuery(() => db.sectionGroups.toArray(), [])
+  const sections = useLiveQuery(() => db.sections.toArray(), [])
+  const pages = useLiveQuery(() => db.pages.toArray(), [])
+
+  const seededRef = useRef(false)
+  useEffect(() => {
+    if (notebooks && notebooks.length === 0 && !seededRef.current) {
+      seededRef.current = true
+      void seedIfEmpty()
+    }
+  }, [notebooks])
+
+  const data = useMemo<AppData | null>(() => {
+    if (!notebooks || !sectionGroups || !sections || !pages) return null
+    return { notebooks, sectionGroups, sections, pages }
+  }, [notebooks, sectionGroups, sections, pages])
+
+  const tree = useMemo(() => (data ? buildTree(data) : []), [data])
+
+  const { pageId, navigateToPage } = useHashRoute()
+
+  const [selected, setSelected] = useState<{ kind: NodeKind; id: string } | null>(null)
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
+  const [editingNode, setEditingNode] = useState<{ kind: NodeKind; id: string } | null>(null)
+  const initializedRef = useRef(false)
+
+  useEffect(() => {
+    if (tree.length > 0 && !initializedRef.current) {
+      initializedRef.current = true
+      const ids = new Set<string>()
+      const walk = (nodes: TreeNode[]) => {
+        for (const node of nodes) {
+          if (node.kind === 'notebook' || node.kind === 'sectionGroup') ids.add(node.id)
+          walk(node.children)
+        }
+      }
+      walk(tree)
+      // oxlint-disable-next-line react/set-state-in-effect -- one-time default expansion
+      setExpandedIds(ids)
+    }
+  }, [tree])
+
+  const toggleExpanded = useCallback((id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  const expandNode = useCallback((id: string) => {
+    setExpandedIds((prev) => new Set(prev).add(id))
+  }, [])
+
+  const expandPath = useCallback(
+    (id: string) => {
+      const ancestors = getAncestorIds(tree, id)
+      if (ancestors.length) {
+        setExpandedIds((prev) => new Set([...prev, ...ancestors]))
+      }
+    },
+    [tree],
+  )
+
+  // The routed page always wins over any locally-selected node.
+  const selectedNode = useMemo(
+    () => (pageId ? { kind: 'page' as const, id: pageId } : selected),
+    [pageId, selected],
+  )
+
+  // Keep the tree expanded down to the routed page (syncs with the URL hash).
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- keep tree expanded along the routed page
+    if (pageId) expandPath(pageId)
+  }, [pageId, expandPath])
+
+  const selectNode = useCallback(
+    (kind: NodeKind, id: string) => {
+      if (kind === 'page') {
+        navigateToPage(id)
+      } else {
+        setSelected({ kind, id })
+        navigateToPage(null)
+      }
+    },
+    [navigateToPage],
+  )
+
+  // If the routed page no longer exists (e.g. deleted), clear the route.
+  useEffect(() => {
+    if (pageId && data && !data.pages.some((p) => p.id === pageId)) {
+      navigateToPage(null)
+    }
+  }, [pageId, data, navigateToPage])
+
+  const createNode = useCallback((kind: NodeKind, parent: CreateParent) => createNodeService(kind, parent), [])
+  const renameNode = useCallback((kind: NodeKind, id: string, name: string) => renameNodeService(kind, id, name), [])
+  const deleteNode = useCallback((kind: NodeKind, id: string) => deleteNodeService(kind, id), [])
+  const moveNode = useCallback(
+    (source: DragPayload, container: ContainerTarget, index: number) => moveNodeService(source, container, index),
+    [],
+  )
+  const savePageContent = useCallback((id: string, content: string) => savePageContentService(id, content), [])
+
+  const value = useMemo<AppContextValue | null>(() => {
+    if (!data) return null
+    return {
+      data,
+      tree,
+      selectedPageId: pageId,
+      selectedNode,
+      selectNode,
+      navigateToPage,
+      expandedIds,
+      toggleExpanded,
+      expandNode,
+      editingNode,
+      setEditingNode,
+      createNode,
+      renameNode,
+      deleteNode,
+      moveNode,
+      savePageContent,
+    }
+  }, [
+    data,
+    tree,
+    pageId,
+    selectedNode,
+    selectNode,
+    navigateToPage,
+    expandedIds,
+    toggleExpanded,
+    expandNode,
+    editingNode,
+    setEditingNode,
+    createNode,
+    renameNode,
+    deleteNode,
+    moveNode,
+    savePageContent,
+  ])
+
+  if (!value) {
+    return <div className="app-loading">Loading your notebooks…</div>
+  }
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+}
