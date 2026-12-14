@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRightLeft, ChevronDown, ChevronRight, Copy, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import type { TreeNode as TreeNodeType } from '../../types'
 import { collectDescendantIds } from '../../utils/tree'
@@ -15,8 +15,8 @@ interface TreeNodeProps {
 export function TreeNode({ node, depth }: TreeNodeProps) {
   const app = useApp()
   const sidebar = useSidebar()
-  const { expandedIds, toggleExpanded, expandNode, selectNode, selectedNode, renameNode, moveNode, deleteNode } = app
-  const { drag, startDrag, endDrag, editing, setEditing, openMenu, openAddMenu, openMoveDialog } = sidebar
+  const { expandedIds, toggleExpanded, expandNode, selectNode, selectedNode, renameNode, moveNode } = app
+  const { drag, startDrag, endDrag, editing, setEditing, openMenu } = sidebar
 
   const [dragOver, setDragOver] = useState(false)
   const [name, setName] = useState(node.name)
@@ -46,43 +46,14 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
     selectNode(node.kind, node.id)
   }, [node, selectNode])
 
-  const handleOpenAddMenu = useCallback(
+  const handleOpenMenu = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation()
-      openAddMenu(e.clientX, e.clientY, node, e.nativeEvent)
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      openMenu(rect.right - 4, rect.bottom + 2, node, e.nativeEvent)
     },
-    [node, openAddMenu],
+    [node, openMenu],
   )
-
-  const handleMove = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      openMoveDialog(node, 'move')
-    },
-    [node, openMoveDialog],
-  )
-
-  const handleCopy = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      openMoveDialog(node, 'copy')
-    },
-    [node, openMoveDialog],
-  )
-
-  const handleRename = useCallback(
-    (e: React.MouseEvent) => {
-      e.stopPropagation()
-      setEditing({ kind: node.kind, id: node.id })
-    },
-    [node, setEditing],
-  )
-
-  const handleDelete = useCallback(() => {
-    if (window.confirm(`Delete "${node.name}" and everything inside it?`)) {
-      void deleteNode(node.kind, node.id)
-    }
-  }, [node, deleteNode])
 
   const handleDragStart = useCallback(
     (e: React.DragEvent) => {
@@ -193,26 +164,15 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
-            <button type="button" className="node-action" title="Add…" aria-label="Add…" onClick={handleOpenAddMenu}>
-              <Plus size={13} />
-            </button>
-            <button type="button" className="node-action" title="Move…" aria-label="Move…" onClick={handleMove}>
-              <ArrowRightLeft size={13} />
-            </button>
-            <button type="button" className="node-action" title="Copy…" aria-label="Copy…" onClick={handleCopy}>
-              <Copy size={13} />
-            </button>
-            <button type="button" className="node-action" title="Rename" aria-label="Rename" onClick={handleRename}>
-              <Pencil size={13} />
-            </button>
             <button
               type="button"
-              className="node-action danger"
-              title="Delete"
-              aria-label="Delete"
-              onClick={handleDelete}
+              className="node-action"
+              title="More options"
+              aria-label="More options"
+              aria-haspopup="menu"
+              onClick={handleOpenMenu}
             >
-              <Trash2 size={13} />
+              <MoreHorizontal size={14} />
             </button>
           </span>
         )}

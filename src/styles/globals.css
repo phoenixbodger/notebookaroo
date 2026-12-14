@@ -839,5 +839,15 @@ button {
     background: rgba(0, 0, 0, 0.35);
     display: block;
   }
+
+  /* Always show the row menu (ellipsis) on touch devices - there is no hover. */
+  .tree-node .node-actions {
+    display: flex;
+  }
+
+  .node-action {
+    width: 26px;
+    height: 26px;
+  }
 }
 

@@ -87,14 +87,14 @@ try {
     const sectionRow = rows.find(
       (r) => r.textContent.includes('Welcome') && !r.textContent.includes('Notebookaroo'),
     )
-    const btn = sectionRow?.querySelector('.node-action[title="Add…"]')
+    const btn = sectionRow?.querySelector('.node-action[title="More options"]')
     if (btn) {
       btn.click()
       return true
     }
     return false
   })
-  check(addClicked, 'clicked the add (+) button on the Welcome section')
+  check(addClicked, 'clicked the options menu button (ellipsis) on the Welcome section')
 
   if (addClicked) {
     // The "+" button opens a menu of add options — pick "New Page".
@@ -133,23 +133,38 @@ try {
   const renameClicked = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.tree-node')]
     const row = rows.find((r) => r.textContent.includes('Fresh Page'))
-    const btn = row?.querySelector('.node-action[title="Rename"]')
+    const btn = row?.querySelector('.node-action[title="More options"]')
     if (btn) {
       btn.click()
       return true
     }
     return false
   })
-  check(renameClicked, 'clicked the rename (pencil) button')
+  check(renameClicked, 'clicked the options menu button (ellipsis) to rename')
 
   if (renameClicked) {
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('.context-menu-item')].some((b) => b.textContent?.trim() === 'Rename'),
+      { timeout: 8000 },
+    )
+    const renamePicked = await page.evaluate(() => {
+      const item = [...document.querySelectorAll('.context-menu-item')].find(
+        (b) => b.textContent?.trim() === 'Rename',
+      )
+      if (item) {
+        item.click()
+        return true
+      }
+      return false
+    })
+    check(renamePicked, 'options menu offers "Rename" and it was picked')
     await page.waitForFunction(() => document.querySelector('.node-input') !== null, { timeout: 8000 })
-    check(true, 'inline rename input appeared after clicking the pencil')
+    check(true, 'inline rename input appeared after picking Rename')
     await new Promise((resolve) => setTimeout(resolve, 250)) // let the input autofocus + select
     await page.keyboard.type('Renamed Page')
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.body.innerText.includes('Renamed Page'), { timeout: 15000 })
-    check(true, 'rename via pencil button persisted as "Renamed Page"')
+    check(true, 'rename via options menu persisted as "Renamed Page"')
   }
 
   // Delete via the trash icon (with a confirmation popup).
@@ -161,19 +176,34 @@ try {
   const deleteClicked = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.tree-node')]
     const row = rows.find((r) => r.textContent.includes('Renamed Page'))
-    const btn = row?.querySelector('.node-action[title="Delete"]')
+    const btn = row?.querySelector('.node-action[title="More options"]')
     if (btn) {
       btn.click()
       return true
     }
     return false
   })
-  check(deleteClicked, 'clicked the delete (trash) button')
+  check(deleteClicked, 'clicked the options menu button (ellipsis) to delete')
 
   if (deleteClicked) {
+    await page.waitForFunction(
+      () => [...document.querySelectorAll('.context-menu-item')].some((b) => b.textContent?.trim() === 'Delete'),
+      { timeout: 8000 },
+    )
+    const deletePicked = await page.evaluate(() => {
+      const item = [...document.querySelectorAll('.context-menu-item')].find(
+        (b) => b.textContent?.trim() === 'Delete',
+      )
+      if (item) {
+        item.click()
+        return true
+      }
+      return false
+    })
+    check(deletePicked, 'options menu offers "Delete" and it was picked')
     await page.waitForFunction(() => !document.body.innerText.includes('Renamed Page'), { timeout: 15000 })
     check(deleteDialogMsg.includes('Renamed Page'), `confirmation popup asked before deleting (msg: "${deleteDialogMsg}")`)
-    check(true, 'page deleted through the trash icon was removed from the sidebar')
+    check(true, 'page deleted through the options menu was removed from the sidebar')
   }
 
   // Re-open a page so there is an editor for the autosave check below.
