@@ -7,8 +7,11 @@ import {
   copyNode as copyNodeService,
   createNode as createNodeService,
   deleteNode as deleteNodeService,
+  deleteTag as deleteTagService,
   moveNode as moveNodeService,
+  removeTagFromPage as removeTagFromPageService,
   renameNode as renameNodeService,
+  renameTag as renameTagService,
   savePageContent as savePageContentService,
 } from '../services/storage'
 import { buildTree, getAncestorIds } from '../utils/tree'
@@ -38,7 +41,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  const { pageId, navigateToPage: rawNavigateToPage } = useHashRoute()
+  const { route, navigate } = useHashRoute()
+  // The currently-routed page id (only meaningful on the page route).
+  const pageId = route.route === 'page' ? route.pageId : null
 
   // Ids we have navigated to but that may not be in the live-query data yet
   // (e.g. a page created through the sidebar moments before its row reached us).
@@ -51,15 +56,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const navigateToPage = useCallback(
     (id: string | null) => {
       if (id) pendingNavPagesRef.current.add(id)
-      rawNavigateToPage(id)
+      navigate({ page: id })
       setSidebarOpen(false)
     },
-    [rawNavigateToPage, setSidebarOpen],
+    [navigate, setSidebarOpen],
   )
+
+  const openTag = useCallback(
+    (tag: string | null) => {
+      navigate({ tag })
+      setSidebarOpen(false)
+    },
+    [navigate, setSidebarOpen],
+  )
+
+  const openTagManager = useCallback(() => openTag(null), [openTag])
 
   const [selected, setSelected] = useState<{ kind: NodeKind; id: string } | null>(null)
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set())
   const [editingNode, setEditingNode] = useState<{ kind: NodeKind; id: string } | null>(null)
+  const [tagEditEpoch, setTagEditEpoch] = useState(0)
   const initializedRef = useRef(false)
 
   // If the viewport grows back to desktop size, the drawer is no longer needed.
@@ -167,15 +183,54 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
   const savePageContent = useCallback((id: string, content: string) => savePageContentService(id, content), [])
 
+  // Tag edits rewrite a page's stored content underneath it, so any editor
+  // still mounted on an affected page must remount to pick up the fresh doc.
+  const bumpForTagEdit = useCallback(
+    (ids: string[]) => {
+      if (pageId && ids.includes(pageId)) setTagEditEpoch((e) => e + 1)
+    },
+    [pageId],
+  )
+
+  const renameTag = useCallback(
+    async (from: string, to: string) => {
+      const affected = await renameTagService(from, to)
+      bumpForTagEdit(affected)
+      return affected
+    },
+    [bumpForTagEdit],
+  )
+
+  const deleteTag = useCallback(
+    async (name: string) => {
+      const affected = await deleteTagService(name)
+      bumpForTagEdit(affected)
+      return affected
+    },
+    [bumpForTagEdit],
+  )
+
+  const removeTagFromPage = useCallback(
+    async (id: string, tag: string) => {
+      await removeTagFromPageService(id, tag)
+      if (id === pageId) setTagEditEpoch((e) => e + 1)
+    },
+    [pageId],
+  )
+
   const value = useMemo<AppContextValue | null>(() => {
     if (!data) return null
     return {
+      route,
       data,
       tree,
       selectedPageId: pageId,
       selectedNode,
       selectNode,
       navigateToPage,
+      openTag,
+      openTagManager,
+      tagEditEpoch,
       expandedIds,
       toggleExpanded,
       expandNode,
@@ -187,16 +242,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       moveNode,
       copyNode,
       savePageContent,
+      renameTag,
+      deleteTag,
+      removeTagFromPage,
       sidebarOpen,
       setSidebarOpen,
     }
   }, [
+    route,
     data,
     tree,
     pageId,
     selectedNode,
     selectNode,
     navigateToPage,
+    openTag,
+    openTagManager,
+    tagEditEpoch,
     expandedIds,
     toggleExpanded,
     expandNode,
@@ -208,6 +270,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     moveNode,
     copyNode,
     savePageContent,
+    renameTag,
+    deleteTag,
+    removeTagFromPage,
     sidebarOpen,
     setSidebarOpen,
   ])

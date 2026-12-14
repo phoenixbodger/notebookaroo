@@ -2,14 +2,21 @@
  * against a fake IndexedDB. Run with `npm run test:smoke`. */
 import 'fake-indexeddb/auto'
 import { db, seedIfEmpty } from '../src/services/db'
+import type { AppData } from '../src/types'
+import { buildPagePaths } from '../src/utils/paths'
+import { searchPages } from '../src/utils/search'
+import { buildTree, filterTree } from '../src/utils/tree'
 import {
   copyNode,
   createNode,
   deleteNode,
+  deleteTag,
   exportAll,
   importAll,
   moveNode,
+  removeTagFromPage,
   renameNode,
+  renameTag,
   savePageContent,
 } from '../src/services/storage'
 
@@ -49,6 +56,102 @@ async function run(): Promise<void> {
   await renameNode('page', pageId, 'My Test Page')
   assert((await db.pages.get(pageId))?.title === 'My Test Page', 'renameNode updated the page title')
 
+  // --- #hashtags & tag manager -------------------------------------------
+  const seededWelcome = (await db.pages.toArray()).find((p) => p.title === 'Welcome to Notebookaroo')
+  assert(
+    seededWelcome && seededWelcome.tags.includes('ideas') && seededWelcome.tags.includes('priority'),
+    'seed welcome page carries derived tags',
+  )
+
+  const tagPageId = await createNode('page', { type: 'section', id: welcome.id })
+  const tagDoc = JSON.stringify({
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'Plan #alpha and #beta now #Alpha.' }] },
+    ],
+  })
+  await savePageContent(tagPageId, tagDoc)
+  let tagPage = await db.pages.get(tagPageId)
+  assert(
+    tagPage && tagPage.tags.join(',') === 'alpha,beta',
+    `savePageContent derives lower-cased, deduped tags from content (got ${tagPage?.tags.join(',')})`,
+  )
+
+  // Rename a tag: content tokens and the page's tag list both update.
+  const renamedAffected = await renameTag('alpha', 'gamma')
+  assert(renamedAffected.includes(tagPageId), 'renameTag returns the affected page ids')
+  tagPage = await db.pages.get(tagPageId)
+  assert(
+    tagPage && tagPage.tags.join(',') === 'beta,gamma',
+    `renameTag updates the page tag list (got ${tagPage?.tags.join(',')})`,
+  )
+  assert(
+    tagPage && tagPage.content.includes('#gamma') && !tagPage.content.includes('#Alpha'),
+    'renameTag rewrites content tokens (case-insensitive)',
+  )
+
+  // Delete a tag everywhere removes its tokens and tag-list entry.
+  const deleteAffected = await deleteTag('beta')
+  assert(deleteAffected.includes(tagPageId), 'deleteTag returns the affected page ids')
+  tagPage = await db.pages.get(tagPageId)
+  assert(
+    tagPage && tagPage.tags.join(',') === 'gamma' && !tagPage.content.includes('#beta'),
+    'deleteTag strips tokens and the tag-list entry',
+  )
+
+  // Remove a tag from one page.
+  await removeTagFromPage(tagPageId, 'gamma')
+  tagPage = await db.pages.get(tagPageId)
+  assert(tagPage && tagPage.tags.length === 0, 'removeTagFromPage clears the tag from the page')
+
+  // --- Global search + sidebar filter helpers ----------------------------  */
+  const appData: AppData = {
+    notebooks: await db.notebooks.toArray(),
+    sectionGroups: await db.sectionGroups.toArray(),
+    sections: await db.sections.toArray(),
+    pages: await db.pages.toArray(),
+  }
+  const searchTree = buildTree(appData)
+  const searchPaths = buildPagePaths(searchTree)
+  const welcomed = appData.pages.find((p) => p.title === 'Welcome to Notebookaroo')
+
+  // Title / body / tag searches all rank and return the matching page.
+  const byTitle = searchPages('How to organize', appData.pages, searchPaths)
+  assert(byTitle.length === 1 && byTitle[0].kind === 'title', 'searchPages finds a title match (ranked first)')
+  const byBody = searchPages('keep things tidy', appData.pages, searchPaths)
+  assert(byBody.length === 1 && byBody[0].kind === 'body' && byBody[0].snippet.length > 0, 'searchPages finds a body match with a snippet')
+  if (welcomed) {
+    const byTag = searchPages('ideas', appData.pages, searchPaths)
+    assert(
+      byTag.some((r) => r.page.id === welcomed.id && r.kind === 'tag'),
+      'searchPages finds a tag match',
+    )
+  }
+  assert(typeof searchPaths.get(welcomed?.id ?? '') === 'string', 'buildPagePaths provides a breadcrumb for a page')
+
+  // filterTree keeps matching nodes plus their ancestors.
+  const filtered = filterTree(searchTree, 'Meeting')
+  const filteredIds = (() => {
+    const ids: string[] = []
+    const walk = (nodes: import('../src/types').TreeNode[]) =>
+      nodes.forEach((n) => {
+        ids.push(n.id)
+        walk(n.children)
+      })
+    walk(filtered)
+    return ids
+  })()
+  const templateGroup = appData.sectionGroups.find((g) => g.name === 'Templates')
+  const meetingSection = appData.sections.find((s) => s.name === 'Meeting Notes')
+  assert(
+    templateGroup && filteredIds.includes(templateGroup.id) && meetingSection && filteredIds.includes(meetingSection.id),
+    'filterTree keeps an ancestor (Templates group) alongside a matching section',
+  )
+  assert(
+    !appData.sections.some((s) => s.name === 'Welcome' && filteredIds.includes(s.id)),
+    'filterTree prunes non-matching branches',
+  )
+
   // Create a section group and a sub-page
   const notebook = notebooks[0]
   const groupId = await createNode('sectionGroup', { type: 'notebook', id: notebook.id })
@@ -82,6 +185,8 @@ async function run(): Promise<void> {
   await importAll(JSON.parse(json) as Parameters<typeof importAll>[0])
   assert((await db.notebooks.count()) === 1, 'importAll restored the notebook')
   assert((await db.pages.count()) === 4, 'importAll restored the pages')
+  const importedTags = (await db.pages.toArray()).find((p) => p.title === 'Welcome to Notebookaroo')?.tags
+  assert(importedTags?.includes('ideas'), 'importAll round-trips page tags')
 
   // --- Copy / move via the destination picker layer ------------------
   const nb2 = (await db.notebooks.toArray())[0]

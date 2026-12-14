@@ -37,6 +37,8 @@ export interface SidebarContextValue {
   closeMoveDialog: () => void
   /** the native event that opened the current context menu (to ignore on close) */
   openEventRef: MutableRefObject<MouseEvent | null>
+  /** the live sidebar tree-filter query ('' when inactive) */
+  filter: string
 }
 
 export const SidebarContext = createContext<SidebarContextValue | null>(null)

@@ -81,6 +81,40 @@ try {
   const hasHeading = await page.$eval('.tiptap-editor h1', (el) => el.textContent)
   check(hasHeading.includes('Welcome to Notebookaroo'), 'editor heading rendered')
 
+  // #hashtags render as clickable chips in the editor.
+  await page.waitForFunction(() => document.querySelectorAll('.tiptap-editor .hashtag').length > 0, {
+    timeout: 8000,
+  })
+  const hashtagText = await page.$eval('.tiptap-editor .hashtag', (el) => el.textContent)
+  check(hashtagText?.startsWith('#'), `editor renders a #hashtag chip ("${hashtagText}")`)
+
+  // Open the tag manager from the header and browse by tag.
+  const tagsOpened = await page.evaluate(() => {
+    const btn = [...document.querySelectorAll('.header-btn')].find((b) => b.textContent?.includes('Tags'))
+    if (btn) {
+      btn.click()
+      return true
+    }
+    return false
+  })
+  check(tagsOpened, 'clicked the Tags button in the header')
+  if (tagsOpened) {
+    await page.waitForFunction(() => document.querySelector('.tag-manager') !== null, { timeout: 8000 })
+    const tagListed = await page.evaluate(() => document.body.innerText.includes('#ideas'))
+    check(tagListed, 'tag manager lists the seeded #ideas tag')
+    const tagClicked = await page.evaluate(() => {
+      const row = [...document.querySelectorAll('.tag-row')].find((r) => r.textContent?.includes('#ideas'))
+      if (row) {
+        row.click()
+        return true
+      }
+      return false
+    })
+    check(tagClicked, 'clicked the #ideas tag')
+    await page.waitForFunction(() => document.querySelectorAll('.tag-page-row').length > 0, { timeout: 8000 })
+    check(true, 'tag manager shows the pages using #ideas')
+  }
+
   // Create a new page via the "+" options menu on the Welcome section row.
   const addClicked = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.tree-node')]

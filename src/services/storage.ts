@@ -12,6 +12,7 @@ import type {
 } from '../types'
 import { uid } from '../utils/id'
 import { buildTree, findTreeNode } from '../utils/tree'
+import { extractTagsFromDoc, rewriteTagToken } from '../utils/tags'
 import { db, emptyDoc } from './db'
 
 const now = () => Date.now()
@@ -107,6 +108,7 @@ export async function createNode(kind: NodeKind, parent: CreateParent): Promise<
       parentPageId,
       title: 'Untitled page',
       content: emptyDoc(),
+      tags: [],
       order: maxOrder(siblings),
       createdAt: t,
       updatedAt: t,
@@ -206,9 +208,69 @@ export async function deleteNode(kind: NodeKind, id: string): Promise<void> {
   })
 }
 
-/** Saves a page's TipTap JSON content. */
+/** Saves a page's TipTap JSON content, re-deriving its tags from the document. */
 export async function savePageContent(id: string, content: string): Promise<void> {
-  await db.pages.update(id, { content, updatedAt: now() })
+  await db.pages.update(id, { content, tags: extractTagsFromDoc(content), updatedAt: now() })
+}
+
+/** Normalizes and validates a tag name supplied by the tag manager. */
+export function normalizeTagName(input: string): string {
+  const name = input.trim().toLowerCase()
+  return /^#?\p{L}[\p{L}\p{N}_-]*$/u.test(name) ? name.replace(/^#/, '') : ''
+}
+
+/**
+ * Renames a tag on every page that uses it, rewriting the hashtag tokens in the
+ * stored content so the page's own tag list stays in sync. Returns the ids of
+ * all affected pages.
+ */
+export async function renameTag(from: string, to: string): Promise<string[]> {
+  const source = from.toLowerCase()
+  const target = to.toLowerCase()
+  if (!source || !target || source === target) return []
+  return updateTagOnPages(source, target)
+}
+
+/**
+ * Deletes a tag from every page, removing its hashtag tokens from the stored
+ * content. Returns the ids of all affected pages.
+ */
+export async function deleteTag(name: string): Promise<string[]> {
+  const tag = name.toLowerCase()
+  if (!tag) return []
+  return updateTagOnPages(tag, null)
+}
+
+/** Removes a single tag from one page, stripping its tokens from the content. */
+export async function removeTagFromPage(pageId: string, tag: string): Promise<void> {
+  const page = await db.pages.get(pageId)
+  if (!page) return
+  const updated = rewriteTagToken(page.content, tag.toLowerCase(), null)
+  await db.pages.update(pageId, {
+    content: updated,
+    tags: extractTagsFromDoc(updated),
+    updatedAt: now(),
+  })
+}
+
+async function updateTagOnPages(from: string, to: string | null): Promise<string[]> {
+  const t = now()
+  const pageIds: string[] = []
+  const pages = await db.pages.where('tags').equals(from).toArray()
+  const updates: Page[] = []
+  for (const page of pages) {
+    const updatedContent = rewriteTagToken(page.content, from, to)
+    if (updatedContent === page.content) continue
+    updates.push({
+      ...page,
+      content: updatedContent,
+      tags: extractTagsFromDoc(updatedContent),
+      updatedAt: t,
+    })
+    pageIds.push(page.id)
+  }
+  if (updates.length) await db.pages.bulkPut(updates)
+  return pageIds
 }
 
 /**
@@ -465,6 +527,7 @@ async function clonePage(
     parentPageId,
     title,
     content: original.content,
+    tags: [...(original.tags ?? [])],
     order,
     createdAt: t,
     updatedAt: t,
@@ -614,6 +677,7 @@ async function copyPageInto(
     parentPageId,
     title: rootName,
     content: original.content,
+    tags: [...(original.tags ?? [])],
     order,
     createdAt: t,
     updatedAt: t,

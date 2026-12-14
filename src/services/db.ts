@@ -16,6 +16,20 @@ export class NotebookarooDB extends Dexie {
       sections: 'id, notebookId, parentId, order',
       pages: 'id, notebookId, sectionId, parentPageId, order, updatedAt',
     })
+    this.version(2)
+      .stores({
+        notebooks: 'id, order, createdAt, updatedAt',
+        sectionGroups: 'id, notebookId, parentId, order',
+        sections: 'id, notebookId, parentId, order',
+        pages: 'id, notebookId, sectionId, parentPageId, order, updatedAt, *tags',
+      })
+      .upgrade(async (tx) => {
+        // Existing (v1) rows have no `tags`; default them to an empty list.
+        const pages = await tx.table<Page>('pages').toArray()
+        await tx
+          .table<Page>('pages')
+          .bulkPut(pages.map((p): Page => ({ ...p, tags: Array.isArray(p.tags) ? p.tags : [] })))
+      })
   }
 }
 
@@ -151,11 +165,41 @@ async function seedPages(ctx: SeedPageContext): Promise<void> {
               { type: 'text', marks: [{ type: 'bold' }], text: 'sections' },
               { type: 'text', text: ' and ' },
               { type: 'text', marks: [{ type: 'bold' }], text: 'pages' },
+              { type: 'text', text: '. Use the toolbar above to style this text.' },
+            ],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              { type: 'text', text: 'You can ' },
+              { type: 'text', marks: [{ type: 'bold' }], text: 'tag' },
+              { type: 'text', text: ' any note with ' },
+              { type: 'text', marks: [{ type: 'code' }], text: '#hashtags' },
               {
                 type: 'text',
-                text: '. Use the toolbar above to style this text.',
+                text: ' like so: start typing a word after ',
+              },
+              { type: 'text', marks: [{ type: 'code' }], text: '#' },
+              { type: 'text', text: ' (e.g. ' },
+              { type: 'text', marks: [{ type: 'code' }], text: '#ideas' },
+              { type: 'text', text: ', ' },
+              { type: 'text', marks: [{ type: 'code' }], text: '#priority' },
+              { type: 'text', text: ' or ' },
+              { type: 'text', marks: [{ type: 'code' }], text: '#archive' },
+              {
+                type: 'text',
+                text: '). Open the Tags panel in the header to view, filter and manage them across all your notes.',
               },
             ],
+          },
+          {
+            type: 'heading',
+            attrs: { level: 2 },
+            content: [{ type: 'text', text: 'Try it now' }],
+          },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'Type ' }, { type: 'text', marks: [{ type: 'code' }], text: '#meeting' }, { type: 'text', text: ' or ' }, { type: 'text', marks: [{ type: 'code' }], text: '#todo' }, { type: 'text', text: ' in this page to add a tag.' }],
           },
           {
             type: 'bulletList',
@@ -168,6 +212,7 @@ async function seedPages(ctx: SeedPageContext): Promise<void> {
           },
         ],
       }),
+      tags: ['archive', 'hashtags', 'ideas', 'meeting', 'priority', 'todo'],
     },
     {
       id: organizePage,
@@ -208,6 +253,7 @@ async function seedPages(ctx: SeedPageContext): Promise<void> {
           },
         ],
       }),
+      tags: [],
     },
     {
       id: meetingPage,
@@ -231,6 +277,7 @@ async function seedPages(ctx: SeedPageContext): Promise<void> {
           { type: 'taskList', content: [{ type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] }] },
         ],
       }),
+      tags: [],
     },
     {
       id: subPage,
@@ -265,6 +312,7 @@ async function seedPages(ctx: SeedPageContext): Promise<void> {
           },
         ],
       }),
+      tags: [],
     },
   ])
 }

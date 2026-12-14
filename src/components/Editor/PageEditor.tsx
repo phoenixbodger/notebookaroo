@@ -13,7 +13,7 @@ interface PageEditorProps {
 
 /** A single page editor. Remounts via a `key` when the user switches pages. */
 export function PageEditor({ page }: PageEditorProps) {
-  const { savePageContent, renameNode } = useApp()
+  const { savePageContent, renameNode, openTag } = useApp()
   const [title, setTitle] = useState(page.title)
 
   const debouncedSave = useMemo(
@@ -38,6 +38,15 @@ export function PageEditor({ page }: PageEditorProps) {
     },
     editorProps: {
       attributes: { class: 'tiptap-editor' },
+      handleClick: (_view, _pos, event) => {
+        const target = (event.target as HTMLElement | null)?.closest?.('.hashtag') as HTMLElement | null
+        const tag = target?.dataset?.tag
+        if (tag) {
+          openTag(tag)
+          return true
+        }
+        return false
+      },
     },
   })
 

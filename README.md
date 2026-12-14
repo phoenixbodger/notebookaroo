@@ -12,6 +12,7 @@ A OneNote-style note-taking app that runs **entirely in your browser** and can b
 - **Auto-save** with debouncing; content is flushed before the page unloads
 - **Offline-first persistence** via IndexedDB (hundreds of MB of note space)
 - **Deep linking** — the current page is encoded in the URL hash (`#/p/<pageId>`) so refreshes keep your place
+- **#hashtags & tag manager** — type `#word` in any note and it becomes a clickable tag chip; the Tags panel in the header lets you browse every tag and its pages, and rename, remove, or delete tags (`#/tags`)
 - **Export / Import** — download or restore a full JSON backup at any time
 - **Sample content** — a "Getting Started" notebook is created on first launch
 
@@ -56,6 +57,7 @@ The workflow pins **Node 24 (npm 11)** so CI matches the npm version that genera
 - **Drag** sidebar items → drop between siblings to reorder, or onto a container to move inside it
 - **Double-click** a section/group/notebook to expand or collapse
 - Press **Enter** in an inline editor to commit, **Esc** to cancel
+- **Click a `#tag`** inside the editor to jump to the tag manager filtered to that tag
 - Formatting keyboard shortcuts (Ctrl/Cmd+B, Ctrl/Cmd+I, …) work inside the editor
 
 ## Project Structure
@@ -63,8 +65,9 @@ The workflow pins **Node 24 (npm 11)** so CI matches the npm version that genera
 ```
 src/
 ├── components/
-│   ├── Editor/        # TipTap editor, toolbar, extensions
-│   ├── Header/        # App header with export/import
+│   ├── Editor/        # TipTap editor, toolbar, extensions (incl. hashtag chips)
+│   ├── TagManager/    # Browse & manage #hashtags, list pages per tag
+│   ├── Header/        # App header with Tags, export/import
 │   ├── Sidebar/       # Tree view, drag & drop, context menu
 │   └── EmptyState.tsx
 ├── context/           # Global app state (live queries, selection, expansion)
@@ -78,7 +81,7 @@ src/
 ## Roadmap Ideas
 
 - [ ] Full-text search across pages (MiniSearch / FlexSearch)
-- [ ] Page templates & tags
+- [ ] Page templates
 - [ ] Dark mode
 - [ ] Print / export individual pages to Markdown or HTML
 - [ ] Real-time collaboration (Yjs + WebRTC)

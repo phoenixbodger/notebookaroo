@@ -769,6 +769,295 @@ button {
   cursor: col-resize;
 }
 
+/* #hashtag chips rendered by the hashtag decoration plugin */
+.tiptap-editor .hashtag {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 0.06em 0.35em;
+  margin: 0 0.05em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tiptap-editor .hashtag:hover {
+  background: rgba(47, 111, 208, 0.22);
+  text-decoration: underline;
+}
+
+/* ---------------------------- Tag manager ------------------------- */
+
+.tag-manager {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tag-manager-side {
+  width: 250px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  min-height: 0;
+}
+
+.tag-manager-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.tag-manager-title svg {
+  color: var(--accent);
+}
+
+.tag-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 12px 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.tag-search svg {
+  flex: none;
+}
+
+.tag-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font: inherit;
+  background: transparent;
+  color: var(--text);
+}
+
+.tag-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 20px;
+}
+
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  margin: 1px 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.tag-row:hover {
+  background: rgba(0, 0, 0, 0.055);
+}
+
+.tag-row.active {
+  background: var(--accent-soft);
+}
+
+.tag-pill {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tag-pill-big {
+  flex: none;
+  font-size: 20px;
+}
+
+.tag-count {
+  flex: none;
+  min-width: 20px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 9px;
+  padding: 1px 6px;
+}
+
+.tag-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.tag-row:hover .tag-actions {
+  display: flex;
+}
+
+.tag-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.tag-actions button:hover {
+  background: rgba(0, 0, 0, 0.09);
+  color: var(--text);
+}
+
+.tag-actions button.danger:hover {
+  background: rgba(209, 36, 47, 0.14);
+  color: var(--danger);
+}
+
+.tag-list-empty {
+  padding: 16px 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+  text-align: center;
+}
+
+.tag-manager-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 22px 28px;
+}
+
+.tag-manager-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tag-result-count {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.tag-page-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tag-page-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.tag-page-row:hover {
+  border-color: var(--accent);
+}
+
+.tag-page-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+
+.tag-page-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.tag-page-path {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.tag-page-remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tag-page-remove:hover {
+  background: rgba(209, 36, 47, 0.14);
+  color: var(--danger);
+}
+
+.tag-manager-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.tag-manager-empty svg {
+  color: var(--accent);
+}
+
+.tag-manager-empty p {
+  margin: 0;
+  max-width: 360px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.tag-manager-empty code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+}
+
 /* Placeholder for empty paragraphs */
 .tiptap-editor .is-empty::before {
   content: attr(data-placeholder);
@@ -776,6 +1065,278 @@ button {
   color: #b3b9c0;
   pointer-events: none;
   height: 0;
+}
+
+/* ----------------------- Sidebar filter + search ------------------ */
+
+.tree-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 10px 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.tree-filter-icon {
+  flex: none;
+}
+
+.tree-filter-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font: inherit;
+  background: transparent;
+  color: var(--text);
+}
+
+.tree-filter-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.tree-filter-clear:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
+}
+
+.tree-hit {
+  background: var(--accent-soft);
+  color: var(--text);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.header-search-wrap {
+  position: relative;
+}
+
+.header-btn.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.search-panel {
+  position: fixed;
+  top: calc(var(--header-h) + 8px);
+  right: 16px;
+  width: min(540px, calc(100vw - 32px));
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  max-height: min(70vh, 560px);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.search-input-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 15px;
+  background: transparent;
+  color: var(--text);
+}
+
+.search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0;
+}
+
+.search-clear:hover {
+  background: rgba(0, 0, 0, 0.08);
+  color: var(--text);
+}
+
+.search-results-wrap {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.search-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.search-empty svg {
+  color: var(--accent);
+}
+
+.search-empty p {
+  margin: 0;
+  max-width: 340px;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
+.search-results {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.search-results li {
+  margin: 0;
+}
+
+.search-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.search-result:hover {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+.search-result.active {
+  background: var(--accent-soft);
+}
+
+.search-result-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.search-result-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.search-result-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.search-result-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.search-result-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.kind-title {
+  background: rgba(47, 111, 208, 0.14);
+  color: var(--accent);
+}
+
+.kind-tag {
+  background: rgba(217, 119, 6, 0.15);
+  color: #9a5b05;
+}
+
+.kind-body {
+  background: rgba(47, 158, 110, 0.16);
+  color: #1f7a4d;
+}
+
+.search-result-snippet {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.search-panel mark {
+  background: rgba(255, 213, 79, 0.55);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
 }
 
 /* --------------------------- Mobile drawer ------------------------ */
@@ -848,6 +1409,22 @@ button {
   .node-action {
     width: 26px;
     height: 26px;
+  }
+
+  /* Stack the tag manager vertically on phones. */
+  .tag-manager {
+    flex-direction: column;
+  }
+
+  .tag-manager-side {
+    width: 100%;
+    height: 38%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tag-manager-main {
+    padding: 18px 16px;
   }
 }
 

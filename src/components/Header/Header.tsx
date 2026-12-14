@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
-import { Download, Menu, NotebookPen, Upload, X } from 'lucide-react'
+import { Download, Hash, Menu, NotebookPen, Search, Upload, X } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import { exportAll, importAll, type BackupPayload } from '../../services/storage'
+import { SearchPanel } from '../Search/SearchPanel'
 
 function download(filename: string, text: string): void {
   const blob = new Blob([text], { type: 'application/json' })
@@ -16,7 +17,8 @@ function download(filename: string, text: string): void {
 export function Header() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const { sidebarOpen, setSidebarOpen } = useApp()
+  const [searchOpen, setSearchOpen] = useState(false)
+  const { sidebarOpen, setSidebarOpen, openTagManager } = useApp()
 
   const handleExport = async () => {
     setBusy(true)
@@ -64,6 +66,29 @@ export function Header() {
         <span className="header-title">Notebookaroo</span>
       </div>
       <div className="header-actions">
+        <div className="header-search-wrap">
+          <button
+            className={`header-btn header-search-btn${searchOpen ? ' active' : ''}`}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={searchOpen}
+            onClick={() => setSearchOpen((o) => !o)}
+            title="Search pages, notes and tags"
+          >
+            <Search size={16} />
+            <span>Search</span>
+          </button>
+          <SearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} />
+        </div>
+        <button
+          className="header-btn"
+          type="button"
+          onClick={openTagManager}
+          title="Manage #hashtags and browse notes by tag"
+        >
+          <Hash size={16} />
+          <span>Tags</span>
+        </button>
         <button className="header-btn" type="button" onClick={handleExport} disabled={busy} title="Export all data as a JSON backup">
           <Download size={16} />
           <span>Export</span>

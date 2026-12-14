@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import type { TreeNode as TreeNodeType } from '../../types'
 import { collectDescendantIds } from '../../utils/tree'
+import { highlightText } from '../../utils/search'
 import { useSidebar } from './context'
 import { DropZone } from './DropZone'
 import { NODE_ICONS, canDropOnNode, colorForId, containerOf } from './helpers'
@@ -16,15 +17,16 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
   const app = useApp()
   const sidebar = useSidebar()
   const { expandedIds, toggleExpanded, expandNode, selectNode, selectedNode, renameNode, moveNode } = app
-  const { drag, startDrag, endDrag, editing, setEditing, openMenu } = sidebar
+  const { drag, startDrag, endDrag, editing, setEditing, openMenu, filter } = sidebar
 
   const [dragOver, setDragOver] = useState(false)
   const [name, setName] = useState(node.name)
   const inputRef = useRef<HTMLInputElement>(null)
   const cancelRef = useRef(false)
 
-  const expanded = expandedIds.has(node.id)
+  const isFiltering = filter.trim().length > 0
   const hasChildren = node.children.length > 0
+  const expanded = isFiltering ? hasChildren : expandedIds.has(node.id)
   const isEditing = editing?.kind === node.kind && editing.id === node.id
   const isSelected = selectedNode?.kind === node.kind && selectedNode.id === node.id
   const Icon = NODE_ICONS[node.kind]
@@ -155,7 +157,19 @@ export function TreeNode({ node, depth }: TreeNodeProps) {
           />
         ) : (
           <span className="node-name" title={node.name}>
-            {node.name}
+            {isFiltering ? (
+              highlightText(node.name, filter.trim()).map((part, i) =>
+                part.match ? (
+                  <mark key={i} className="tree-hit">
+                    {part.text}
+                  </mark>
+                ) : (
+                  <span key={i}>{part.text}</span>
+                ),
+              )
+            ) : (
+              node.name
+            )}
           </span>
         )}
         {!isEditing && (

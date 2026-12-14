@@ -174,6 +174,39 @@ export interface NodeInfo {
   notebookId: string
 }
 
+/**
+ * Returns a pruned copy of `tree` containing only nodes whose `name` matches
+ * `query` (case-insensitive) plus every ancestor along their path, so matching
+ * notebooks/sections/pages keep their context. When `query` is empty the
+ * original tree is returned unchanged.
+ */
+export function filterTree(tree: TreeNode[], query: string): TreeNode[] {
+  const q = query.trim().toLowerCase()
+  if (!q) return tree
+
+  const keep = (node: TreeNode): TreeNode | null => {
+    const selfMatch = node.name.toLowerCase().includes(q)
+    let hasMatch = selfMatch
+    const children: TreeNode[] = []
+    for (const child of node.children) {
+      const kept = keep(child)
+      if (kept) {
+        children.push(kept)
+        hasMatch = true
+      }
+    }
+    if (!hasMatch) return null
+    return { ...node, children }
+  }
+
+  const result: TreeNode[] = []
+  for (const nb of tree) {
+    const kept = keep(nb)
+    if (kept) result.push(kept)
+  }
+  return result
+}
+
 /** Resolves a node id to its kind, parent and notebook ids. */
 export function findNodeInfo(tree: TreeNode[], nodeId: string): NodeInfo | null {
   for (const node of tree) {

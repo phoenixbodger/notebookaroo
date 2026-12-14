@@ -39,6 +39,8 @@ export interface Page {
   title: string
   /** TipTap document as a JSON string */
   content: string
+  /** Derived from the content's `#hashtag`s. Normalized to lower-case, unique, sorted. */
+  tags: string[]
   order: number
   createdAt: number
   updatedAt: number
